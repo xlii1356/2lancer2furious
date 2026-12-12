@@ -1,5 +1,5 @@
 "use server";
-import { db } from "@/db"; import { intelEntries } from "@/db/schema"; import { requireAdmin } from "./helpers"; import { eq } from "drizzle-orm"; import { redirect } from "next/navigation"; import { revalidatePath } from "next/cache";
+import { db } from "@/db"; import { intelEntries } from "@/db/schema"; import { requireAdmin } from "./helpers"; import { eq } from "drizzle-orm"; import { redirect } from "next/navigation"; import { revalidatePath } from "next/cache"; import { applyMapPoint } from "@/lib/mapPoi";
 const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
 
@@ -17,10 +17,12 @@ export async function saveIntelEntry(formData: FormData) {
   const slug = `${slugify(name)}-${id ? "" : Date.now()}`.replace(/-$/, "");
   if (id) {
     await db.update(intelEntries).set({ name, category, imageUrl, body, hidden }).where(eq(intelEntries.id, id));
+    await applyMapPoint(db, "intel", id, formData, user.id);
     const entry = await db.query.intelEntries.findFirst({ where: eq(intelEntries.id, id) });
     redirect(`/intel/${entry!.slug}`);
   }
   const [entry] = await db.insert(intelEntries).values({ name, category, slug, imageUrl, body, hidden, createdBy: user.id }).returning();
+  await applyMapPoint(db, "intel", entry.id, formData, user.id);
   redirect(`/intel/${entry.slug}`);
 }
 

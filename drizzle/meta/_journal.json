@@ -78,6 +78,20 @@
       "when": 10,
       "tag": "0011_intel_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 11,
+      "tag": "0012_pilot_share_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 12,
+      "tag": "0013_map_pois",
+      "breakpoints": true
     }
   ]
 }

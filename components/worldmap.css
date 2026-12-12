@@ -1,0 +1,63 @@
+/* World Map: viewport, hologram effects, and point markers */
+.wm-box { position: relative; overflow: hidden; background: #04070a; touch-action: none; user-select: none; cursor: grab; }
+.wm-box.wm-cross { cursor: crosshair; }
+.wm-box.wm-drag { cursor: grabbing; }
+.wm-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+.wm-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; filter: saturate(1.08) contrast(1.04); animation: wm-flicker 6s steps(1) infinite; }
+.wm-tint { position: absolute; inset: 0; pointer-events: none; background: rgba(60, 200, 220, 0.06); mix-blend-mode: color; }
+.wm-grid { position: absolute; inset: 0; pointer-events: none; }
+
+/* Hologram glitch: two ghost copies of the map flash in thin horizontal slices, shifted sideways */
+.wm-slice { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+.wm-slice-a { filter: hue-rotate(170deg) saturate(2.2) brightness(1.1); animation: wm-slice-a 7s steps(1) infinite; }
+.wm-slice-b { filter: hue-rotate(-40deg) saturate(2) brightness(1.05); animation: wm-slice-b 11s steps(1) infinite 2s; }
+.wm-sweep { position: absolute; left: 0; right: 0; top: -8%; height: 8%; pointer-events: none; background: linear-gradient(to bottom, transparent, rgba(120, 230, 255, 0.1), transparent); animation: wm-sweep 9s linear infinite; }
+
+/* Screen-space scanlines and vignette (don't move with the map) */
+.wm-scan { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
+
+@keyframes wm-flicker { 0%, 100% { opacity: 1; } 91% { opacity: 0.93; } 92% { opacity: 1; } 96% { opacity: 0.96; } 96.5% { opacity: 1; } }
+@keyframes wm-slice-a {
+  0%, 38%, 100% { opacity: 0; }
+  39% { opacity: 0.9; clip-path: inset(18% 0 74% 0); transform: translateX(-0.35%); }
+  39.6% { opacity: 0.9; clip-path: inset(52% 0 40% 0); transform: translateX(0.45%); }
+  40.2% { opacity: 0.9; clip-path: inset(71% 0 22% 0); transform: translateX(-0.2%); }
+  40.8% { opacity: 0; }
+  82% { opacity: 0.9; clip-path: inset(33% 0 60% 0); transform: translateX(0.4%); }
+  82.7% { opacity: 0; }
+}
+@keyframes wm-slice-b {
+  0%, 61%, 100% { opacity: 0; }
+  62% { opacity: 0.85; clip-path: inset(8% 0 86% 0); transform: translateX(0.5%); }
+  62.5% { opacity: 0.85; clip-path: inset(44% 0 49% 0); transform: translateX(-0.4%); }
+  63.1% { opacity: 0; }
+  90% { opacity: 0.85; clip-path: inset(80% 0 14% 0); transform: translateX(-0.5%); }
+  90.6% { opacity: 0; }
+}
+@keyframes wm-sweep { from { transform: translateY(0); } to { transform: translateY(1400%); } }
+@keyframes wm-ping { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.9); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-img, .wm-slice, .wm-sweep, .wm-dot::after { animation: none !important; }
+}
+
+/* Points of interest. The wrapper cancels the map's zoom so dots and labels stay a constant size. */
+.wm-poi { position: absolute; width: 0; height: 0; transform: scale(var(--inv, 1)); transform-origin: 0 0; }
+.wm-dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; padding: 0; border-radius: 50%; background: #ff6b61; border: 2px solid #fff4f2; box-shadow: 0 0 10px 2px rgba(255, 107, 97, 0.9); cursor: pointer; }
+.wm-dot::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 1px solid rgba(255, 107, 97, 0.7); animation: wm-ping 2.4s ease-out infinite; pointer-events: none; }
+.wm-label { position: absolute; left: 14px; top: -10px; white-space: nowrap; pointer-events: none; font: 700 12px/20px "Share Tech Mono", ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: #ffe3df; background: rgba(5, 8, 10, 0.75); border: 1px solid rgba(255, 107, 97, 0.45); padding: 0 6px; text-shadow: 0 0 6px rgba(255, 90, 80, 0.8); }
+.wm-poi.wm-manual .wm-dot { background: #7fe3ec; box-shadow: 0 0 10px 2px rgba(127, 227, 236, 0.9); }
+.wm-poi.wm-manual .wm-dot::after { border-color: rgba(127, 227, 236, 0.7); }
+.wm-poi.wm-manual .wm-label { border-color: rgba(127, 227, 236, 0.45); color: #dffaff; }
+.wm-poi.wm-hidden { opacity: 0.55; }
+.wm-poi.wm-hidden .wm-dot { border-style: dashed; }
+.wm-poi.wm-archived .wm-dot { background: #9aa5a8; box-shadow: 0 0 8px rgba(160, 170, 175, 0.7); }
+.wm-poi.wm-static .wm-dot { cursor: default; }
+.wm-poi.wm-context { opacity: 0.45; pointer-events: none; }
+.wm-poi.wm-focus .wm-dot::after { inset: -16px; border-width: 2px; border-color: #fff; }
+.wm-pickmark { position: absolute; width: 0; height: 0; transform: scale(var(--inv, 1)); transform-origin: 0 0; }
+.wm-pick { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border: 2px solid #7fe3ec; border-radius: 50%; box-shadow: 0 0 12px rgba(127, 227, 236, 0.9); }
+.wm-pick::before, .wm-pick::after { content: ""; position: absolute; background: #7fe3ec; }
+.wm-pick::before { left: 50%; top: -8px; bottom: -8px; width: 2px; transform: translateX(-50%); }
+.wm-pick::after { top: 50%; left: -8px; right: -8px; height: 2px; transform: translateY(-50%); }

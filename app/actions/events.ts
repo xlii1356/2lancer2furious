@@ -1,5 +1,5 @@
 "use server";
-import { db } from "@/db"; import { events, signups, pilotSheets } from "@/db/schema"; import { requireAdmin } from "./helpers"; import { eq, inArray, sql } from "drizzle-orm"; import { redirect } from "next/navigation";
+import { db } from "@/db"; import { events, signups, pilotSheets } from "@/db/schema"; import { applyMapPoint } from "@/lib/mapPoi"; import { requireAdmin } from "./helpers"; import { eq, inArray, sql } from "drizzle-orm"; import { redirect } from "next/navigation";
 const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -53,6 +53,7 @@ export async function saveEvent(formData: FormData) {
       [event] = await tx.insert(events).values({ ...values, createdBy: user.id }).returning();
     }
     await syncRequiredPilots(tx, event.id, slotCount, requiredIds);
+    await applyMapPoint(tx, "event", event.id, formData, user.id);
     return event.slug;
   });
   redirect(`/events/${slug}`);

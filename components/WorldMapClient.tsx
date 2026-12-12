@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { MapViewer } from "./MapViewer";
+import { createManualPoi, deletePoi, setPoiHidden } from "@/app/actions/map";
+import type { MapPoi } from "@/lib/mapTypes";
+
+type Result = { ok: boolean; error?: string };
+
+const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", event: "Mission", manual: "Custom" };
+
+export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isAdmin: boolean; focusId: string | null }) {
+  const router = useRouter();
+  const [top, setTop] = useState(96);
+  const [open, setOpen] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ id: string | null; n: number }>({ id: focusId, n: 0 });
+  const [pending, startTransition] = useTransition();
+
+  // Fill the space under the header, and stop the page behind from scrolling
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector("header");
+      if (header) setTop(Math.round(header.getBoundingClientRect().bottom));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (window.innerWidth >= 768) setOpen(true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const run = (fn: () => Promise<Result>, after?: () => void) =>
+    startTransition(async () => {
+      const r = await fn();
+      if (!r.ok) setError(r.error || "Something went wrong.");
+      else {
+        setError(null);
+        after?.();
+        router.refresh();
+      }
+    });
+
+  const cancelPlacing = () => {
+    setPlacing(false);
+    setDraft(null);
+    setName("");
+    setError(null);
+  };
+
+  return (
+    <div className="fixed inset-x-0 bottom-16 z-30 md:bottom-0 md:left-[90px]" style={{ top }}>
+      <MapViewer
+        pois={pois}
+        focusId={focus.id}
+        focusNonce={focus.n}
+        crosshair={placing}
+        pick={draft}
+        onMapClick={placing ? (x, y) => setDraft({ x, y }) : undefined}
+      >
+        {isAdmin && (
+          <div className="absolute right-3 top-3 z-10 w-72 max-w-[calc(100%-1.5rem)]" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            <div className="border border-[#ff6b61]/50 bg-void/90 text-text-hi backdrop-blur-sm">
+              <button type="button" className="!m-0 flex w-full items-center justify-between !bg-transparent px-3 py-2 text-left text-sm font-bold uppercase tracking-widest" onClick={() => setOpen((o) => !o)}>
+                <span>Map points ({pois.length})</span>
+                <span>{open ? "−" : "+"}</span>
+              </button>
+              {open && (
+                <div className="border-t border-[#ff6b61]/30 p-3">
+                  {!placing ? (
+                    <button type="button" className="w-full" onClick={() => { setPlacing(true); setError(null); }}>
+                      Add point
+                    </button>
+                  ) : (
+                    <button type="button" className="w-full" onClick={cancelPlacing}>
+                      Cancel adding
+                    </button>
+                  )}
+                  {error && <p className="mt-2 text-xs text-primary">{error}</p>}
+                  <ul className="mt-3 max-h-[45vh] space-y-2 overflow-y-auto pr-1">
+                    {pois.length === 0 && <li className="text-xs text-text-mid">No points yet.</li>}
+                    {pois.map((p) => (
+                      <li key={p.id} className="border border-separator p-2 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <button type="button" className="!m-0 !border-0 !bg-transparent !p-0 text-left font-semibold text-text-hi" onClick={() => setFocus({ id: p.id, n: focus.n + 1 })}>
+                            {p.label}
+                          </button>
+                          <span className="shrink-0 text-[10px] uppercase tracking-widest text-text-mid">{KIND_LABEL[p.kind]}</span>
+                        </div>
+                        <div className="mt-1 text-[11px] uppercase tracking-wider text-text-mid">
+                          {p.hidden && "Hidden on map · "}
+                          {p.entryHidden && "Entry hidden · "}
+                          {p.archived && "Older mission · "}
+                          {!p.hidden && !p.entryHidden && !p.archived && "Visible"}
+                        </div>
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => run(() => setPoiHidden(p.id, !p.hidden))}>
+                            {p.hidden ? "Unhide" : "Hide"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            className="!px-2 !py-1 text-xs"
+                            onClick={() => {
+                              if (window.confirm(p.kind === "manual" ? `Delete the point "${p.label}"?` : `Remove "${p.label}" from the map? The ${KIND_LABEL[p.kind].toLowerCase()} itself isn't deleted.`)) run(() => deletePoi(p.id));
+                            }}
+                          >
+                            {p.kind === "manual" ? "Delete" : "Remove"}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isAdmin && placing && (
+          <div className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-md border border-[#7fe3ec]/60 bg-void/90 p-3 text-text-hi backdrop-blur-sm sm:left-16" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {draft ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Point name" maxLength={80} className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) run(() => createManualPoi(name, draft.x, draft.y), cancelPlacing); } }} />
+                <button type="button" disabled={pending || !name.trim()} onClick={() => run(() => createManualPoi(name, draft.x, draft.y), cancelPlacing)}>
+                  Save point
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm">Click the map where the point should go.</p>
+            )}
+            {error && <p className="mt-2 text-xs text-primary">{error}</p>}
+          </div>
+        )}
+      </MapViewer>
+    </div>
+  );
+}

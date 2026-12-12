@@ -8,8 +8,9 @@ const NAV_ITEMS = [
   { href: "/", icon: "/icons/protocol.svg", label: "Home" },
   { href: "/missions", icon: "/icons/campaign.svg", label: "Missions" },
   { href: "/intel", icon: "/icons/factions.svg", label: "Intel" },
+  { href: "/map", icon: "/icons/map.svg", label: "World Map" },
   { href: "/roster", icon: "/icons/squad.svg", label: "Pilot Roster" },
-  { href: "/scans", icon: "/icons/mech.svg", label: "OpFor Intel" },
+  { href: "/scans", icon: "/icons/mech.svg", label: "OpFor" },
 ];
 
 const ADMIN_NAV_ITEMS: { href: string; icon: string; label: string }[] = [];

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { events, pilotSheets, responses, signups, users } from "@/db/schema";
+import { events, pilotSheets, responses, signups, users, mapPois } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { getOptionalUser } from "@/app/actions/helpers";
 import { claimSlot, releaseSlot } from "@/app/actions/signups";
@@ -36,6 +36,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const hasWrittenUp = user ? entries.some(({ response }) => response.authorId === user.id) : false;
   const isAdmin = user?.role === "admin";
   const dates = (event.eventDates as string[]) || [];
+  const poi = await db.query.mapPois.findFirst({ where: eq(mapPois.eventId, event.id) });
   const openSlots = event.slotCount ? Math.max(0, event.slotCount - claims.length) : 0;
 
   return (
@@ -44,6 +45,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div>
           <h1 className="text-3xl font-bold text-text-hi">{event.title}</h1>
           <p className="mt-2 text-text-mid">{dates.length ? dates.join(", ") : "No date set"}</p>
+          {poi && (isAdmin || !poi.hidden) && <Link className="button mt-3 inline-block" href={`/map?focus=${poi.id}`}>Show on map</Link>}
           {requiredNames.length > 0 && (
             <p className="mt-1 text-text-hi"><span className="font-bold uppercase tracking-widest text-primary">Required:</span> {requiredNames.join(", ")}</p>
           )}
