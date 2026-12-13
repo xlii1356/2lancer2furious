@@ -17,7 +17,7 @@ type Gesture =
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // Region label text height as a fraction of the map width
-const REGION_SIZE = { s: 0.012, m: 0.02, l: 0.032 } as const;
+const REGION_SIZE = { s: 0.007, m: 0.012, l: 0.02 } as const;
 
 export function MapViewer({
   pois,
