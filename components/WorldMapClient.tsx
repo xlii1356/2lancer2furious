@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapViewer } from "./MapViewer";
-import { createManualPoi, deletePoi, setPoiHidden } from "@/app/actions/map";
+import { createManualPoi, deletePoi, setPoiHidden, updatePoi } from "@/app/actions/map";
 import type { MapPoi } from "@/lib/mapTypes";
 
 type Result = { ok: boolean; error?: string };
@@ -16,6 +16,8 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
   const [open, setOpen] = useState(false);
   const [placing, setPlacing] = useState<"point" | "region" | null>(null);
   const [size, setSize] = useState<"s" | "m" | "l">("m");
+  const [moving, setMoving] = useState<MapPoi | null>(null);
+  const [editing, setEditing] = useState<{ id: string; label: string; size: "s" | "m" | "l" } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
 
   const cancelPlacing = () => {
     setPlacing(null);
+    setMoving(null);
     setSize("m");
     setDraft(null);
     setName("");
@@ -66,9 +69,9 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
         pois={pois}
         focusId={focus.id}
         focusNonce={focus.n}
-        crosshair={!!placing}
+        crosshair={!!(placing || moving)}
         pick={draft}
-        onMapClick={placing ? (x, y) => setDraft({ x, y }) : undefined}
+        onMapClick={placing || moving ? (x, y) => setDraft({ x, y }) : undefined}
       >
         {isAdmin && (
           <div className="absolute right-3 top-3 z-10 w-72 max-w-[calc(100%-1.5rem)]" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -79,7 +82,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
               </button>
               {open && (
                 <div className="border-t border-[#ff6b61]/30 p-3">
-                  {!placing ? (
+                  {!placing && !moving ? (
                     <div className="flex gap-2">
                       <button type="button" className="flex-1" onClick={() => { setPlacing("point"); setError(null); }}>
                         Add point
@@ -90,7 +93,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                     </div>
                   ) : (
                     <button type="button" className="w-full" onClick={cancelPlacing}>
-                      Cancel adding
+                      {moving ? "Cancel move" : "Cancel adding"}
                     </button>
                   )}
                   {error && <p className="mt-2 text-xs text-primary">{error}</p>}
@@ -98,19 +101,48 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                     {pois.length === 0 && <li className="text-xs text-text-mid">No points yet.</li>}
                     {pois.map((p) => (
                       <li key={p.id} className="border border-separator p-2 text-sm">
-                        <div className="flex items-start justify-between gap-2">
-                          <button type="button" className="!m-0 !border-0 !bg-transparent !p-0 text-left font-semibold text-text-hi" onClick={() => setFocus({ id: p.id, n: focus.n + 1 })}>
-                            {p.label}
-                          </button>
-                          <span className="shrink-0 text-[10px] uppercase tracking-widest text-text-mid">{KIND_LABEL[p.kind]}</span>
-                        </div>
+                        {editing?.id === p.id ? (
+                          <div className="flex flex-col gap-2">
+                            <input value={editing.label} maxLength={80} onChange={(e) => setEditing({ ...editing, label: e.target.value })} />
+                            {p.kind === "region" && (
+                              <select value={editing.size} onChange={(e) => setEditing({ ...editing, size: e.target.value as "s" | "m" | "l" })} aria-label="Text size">
+                                <option value="s">Small text</option>
+                                <option value="m">Medium text</option>
+                                <option value="l">Large text</option>
+                              </select>
+                            )}
+                            <div className="flex gap-2">
+                              <button type="button" disabled={pending || !editing.label.trim()} className="!px-2 !py-1 text-xs" onClick={() => run(() => updatePoi(p.id, { label: editing.label, size: editing.size }), () => setEditing(null))}>
+                                Save
+                              </button>
+                              <button type="button" className="!px-2 !py-1 text-xs" onClick={() => { setEditing(null); setError(null); }}>
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <button type="button" className="!m-0 !border-0 !bg-transparent !p-0 text-left font-semibold text-text-hi" onClick={() => setFocus({ id: p.id, n: focus.n + 1 })}>
+                              {p.label}
+                            </button>
+                            <span className="shrink-0 text-[10px] uppercase tracking-widest text-text-mid">{KIND_LABEL[p.kind]}</span>
+                          </div>
+                        )}
                         <div className="mt-1 text-[11px] uppercase tracking-wider text-text-mid">
                           {p.hidden && "Hidden on map · "}
                           {p.entryHidden && "Entry hidden · "}
                           {p.archived && "Older mission · "}
                           {!p.hidden && !p.entryHidden && !p.archived && "Visible"}
                         </div>
-                        <div className="mt-2 flex gap-2">
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {(p.kind === "manual" || p.kind === "region") && editing?.id !== p.id && (
+                            <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setEditing({ id: p.id, label: p.label, size: p.size }); setError(null); }}>
+                              Edit
+                            </button>
+                          )}
+                          <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setPlacing(null); setDraft(null); setMoving(p); setFocus({ id: p.id, n: focus.n + 1 }); setError(null); }}>
+                            Move
+                          </button>
                           <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => run(() => setPoiHidden(p.id, !p.hidden))}>
                             {p.hidden ? "Unhide" : "Hide"}
                           </button>
@@ -134,9 +166,24 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
           </div>
         )}
 
-        {isAdmin && placing && (
+        {isAdmin && (placing || moving) && (
           <div className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-md border border-[#7fe3ec]/60 bg-void/90 p-3 text-text-hi backdrop-blur-sm sm:left-16" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-            {draft ? (
+            {moving ? (
+              draft ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-auto min-w-0 text-sm">Move “{moving.label}” to this spot?</span>
+                  <button type="button" disabled={pending} onClick={() => run(() => updatePoi(moving.id, { x: draft.x, y: draft.y }), cancelPlacing)}>
+                    Save position
+                  </button>
+                  <button type="button" onClick={cancelPlacing}>Cancel</button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-auto min-w-0 text-sm">Click the new spot for “{moving.label}”.</span>
+                  <button type="button" onClick={cancelPlacing}>Cancel</button>
+                </div>
+              )
+            ) : draft ? (
               <div className="flex flex-wrap items-center gap-2">
                 <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placing === "region" ? "Region name" : "Point name"} maxLength={80} className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) save(draft); } }} />
                 {placing === "region" && (

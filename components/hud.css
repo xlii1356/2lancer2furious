@@ -15,3 +15,7 @@
   background-size: 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px, 10px 1px, 1px 10px;
   background-repeat: no-repeat;
 }
+
+/* Dropdowns: dark popup with readable text */
+select { color-scheme: dark; }
+select option { background-color: #0d1315; color: #f1f5f5; }
