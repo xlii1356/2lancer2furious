@@ -7,12 +7,15 @@ import { requireAdmin } from "./helpers";
 
 type Result = { ok: boolean; error?: string };
 
-export async function createManualPoi(label: string, x: number, y: number): Promise<Result> {
+// A custom point, or (region: true) a text-only label for a general area of the map.
+export async function createManualPoi(label: string, x: number, y: number, opts: { region?: boolean; size?: string } = {}): Promise<Result> {
   const user = await requireAdmin();
   const name = String(label || "").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Give the point a name." };
   if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return { ok: false, error: "That spot is outside the map." };
-  await db.insert(mapPois).values({ label: name, x, y, createdBy: user.id });
+  const region = !!opts.region;
+  const size = opts.size === "s" || opts.size === "l" ? opts.size : "m";
+  await db.insert(mapPois).values({ label: name, x, y, region, size: region ? size : null, createdBy: user.id });
   revalidatePath("/map");
   return { ok: true };
 }

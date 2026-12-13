@@ -1,0 +1,2 @@
+ALTER TABLE map_pois ADD COLUMN IF NOT EXISTS region boolean NOT NULL DEFAULT false;
+ALTER TABLE map_pois ADD COLUMN IF NOT EXISTS size text;

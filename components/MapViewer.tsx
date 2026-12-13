@@ -16,6 +16,9 @@ type Gesture =
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+// Region label text height as a fraction of the map width
+const REGION_SIZE = { s: 0.012, m: 0.02, l: 0.032 } as const;
+
 export function MapViewer({
   pois,
   focusId = null,
@@ -207,6 +210,8 @@ export function MapViewer({
     zoomAt(2, p.x, p.y);
   };
 
+  // Region labels fade out once you zoom well past the whole-map view
+  const regionFade = clamp(1 - (view.s / minS - 2.5) / 3, 0, 1);
   const cell = nat ? nat.w / 40 : 0;
   const line = Math.min(6, Math.max(1, Math.round(1.2 / view.s)));
   const gridStyle: CSSProperties | undefined = nat
@@ -234,7 +239,19 @@ export function MapViewer({
           <div className="wm-tint" />
           <div className="wm-grid" style={gridStyle} />
           <div className="wm-sweep" />
-          {pois.map((p) => {
+          {pois
+            .filter((p) => p.kind === "region")
+            .map((p) => (
+              <div
+                key={p.id}
+                className="wm-region"
+                style={{ left: p.x * nat.w, top: p.y * nat.h, fontSize: nat.w * REGION_SIZE[p.size], opacity: regionFade * (p.hidden ? 0.5 : 1) * (context ? 0.5 : 1) }}
+              >
+                {p.label}
+                {p.hidden ? " · hidden" : ""}
+              </div>
+            ))}
+          {pois.filter((p) => p.kind !== "region").map((p) => {
             const clickable = !context && !!p.href;
             return (
               <div

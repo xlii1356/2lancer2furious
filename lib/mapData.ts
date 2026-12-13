@@ -20,13 +20,13 @@ export async function loadMapPois({ isAdmin, focusId = null }: { isAdmin: boolea
   const out: MapPoi[] = [];
   for (const r of rows) {
     const { poi } = r;
-    const kind: MapPoi["kind"] = poi.intelId ? "intel" : poi.eventId ? "event" : "manual";
+    const kind: MapPoi["kind"] = poi.intelId ? "intel" : poi.eventId ? "event" : poi.region ? "region" : "manual";
     const entryHidden = kind === "intel" && !!r.intelHidden;
     const archived = kind === "event" && !!poi.eventId && !recentIds.has(poi.eventId);
     const hiddenForUsers = poi.hidden || entryHidden;
     if (!isAdmin && (hiddenForUsers || (archived && poi.id !== focusId))) continue;
     const href = kind === "intel" && r.intelSlug ? `/intel/${r.intelSlug}` : kind === "event" && r.eventSlug ? `/events/${r.eventSlug}` : null;
-    out.push({ id: poi.id, label: poi.label || r.intelName || r.eventTitle || "Unnamed", x: poi.x, y: poi.y, href, kind, hidden: poi.hidden, entryHidden, archived });
+    out.push({ id: poi.id, label: poi.label || r.intelName || r.eventTitle || "Unnamed", x: poi.x, y: poi.y, href, kind, size: poi.size === "s" || poi.size === "l" ? poi.size : "m", hidden: poi.hidden, entryHidden, archived });
   }
   return out;
 }

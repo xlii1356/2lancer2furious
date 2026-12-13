@@ -8,13 +8,14 @@ import type { MapPoi } from "@/lib/mapTypes";
 
 type Result = { ok: boolean; error?: string };
 
-const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", event: "Mission", manual: "Custom" };
+const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", event: "Mission", manual: "Custom", region: "Region" };
 
 export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isAdmin: boolean; focusId: string | null }) {
   const router = useRouter();
   const [top, setTop] = useState(96);
   const [open, setOpen] = useState(false);
-  const [placing, setPlacing] = useState(false);
+  const [placing, setPlacing] = useState<"point" | "region" | null>(null);
+  const [size, setSize] = useState<"s" | "m" | "l">("m");
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +50,11 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
       }
     });
 
+  const save = (d: { x: number; y: number }) => run(() => createManualPoi(name, d.x, d.y, { region: placing === "region", size }), cancelPlacing);
+
   const cancelPlacing = () => {
-    setPlacing(false);
+    setPlacing(null);
+    setSize("m");
     setDraft(null);
     setName("");
     setError(null);
@@ -62,7 +66,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
         pois={pois}
         focusId={focus.id}
         focusNonce={focus.n}
-        crosshair={placing}
+        crosshair={!!placing}
         pick={draft}
         onMapClick={placing ? (x, y) => setDraft({ x, y }) : undefined}
       >
@@ -76,9 +80,14 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
               {open && (
                 <div className="border-t border-[#ff6b61]/30 p-3">
                   {!placing ? (
-                    <button type="button" className="w-full" onClick={() => { setPlacing(true); setError(null); }}>
-                      Add point
-                    </button>
+                    <div className="flex gap-2">
+                      <button type="button" className="flex-1" onClick={() => { setPlacing("point"); setError(null); }}>
+                        Add point
+                      </button>
+                      <button type="button" className="flex-1" onClick={() => { setPlacing("region"); setError(null); }}>
+                        Add region label
+                      </button>
+                    </div>
                   ) : (
                     <button type="button" className="w-full" onClick={cancelPlacing}>
                       Cancel adding
@@ -110,10 +119,10 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                             disabled={pending}
                             className="!px-2 !py-1 text-xs"
                             onClick={() => {
-                              if (window.confirm(p.kind === "manual" ? `Delete the point "${p.label}"?` : `Remove "${p.label}" from the map? The ${KIND_LABEL[p.kind].toLowerCase()} itself isn't deleted.`)) run(() => deletePoi(p.id));
+                              if (window.confirm(p.kind === "manual" || p.kind === "region" ? `Delete "${p.label}"?` : `Remove "${p.label}" from the map? The ${KIND_LABEL[p.kind].toLowerCase()} itself isn't deleted.`)) run(() => deletePoi(p.id));
                             }}
                           >
-                            {p.kind === "manual" ? "Delete" : "Remove"}
+                            {p.kind === "manual" || p.kind === "region" ? "Delete" : "Remove"}
                           </button>
                         </div>
                       </li>
@@ -129,13 +138,20 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
           <div className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-md border border-[#7fe3ec]/60 bg-void/90 p-3 text-text-hi backdrop-blur-sm sm:left-16" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             {draft ? (
               <div className="flex flex-wrap items-center gap-2">
-                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Point name" maxLength={80} className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) run(() => createManualPoi(name, draft.x, draft.y), cancelPlacing); } }} />
-                <button type="button" disabled={pending || !name.trim()} onClick={() => run(() => createManualPoi(name, draft.x, draft.y), cancelPlacing)}>
-                  Save point
+                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placing === "region" ? "Region name" : "Point name"} maxLength={80} className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (name.trim()) save(draft); } }} />
+                {placing === "region" && (
+                  <select value={size} onChange={(e) => setSize(e.target.value as "s" | "m" | "l")} aria-label="Text size">
+                    <option value="s">Small text</option>
+                    <option value="m">Medium text</option>
+                    <option value="l">Large text</option>
+                  </select>
+                )}
+                <button type="button" disabled={pending || !name.trim()} onClick={() => save(draft)}>
+                  {placing === "region" ? "Save label" : "Save point"}
                 </button>
               </div>
             ) : (
-              <p className="text-sm">Click the map where the point should go.</p>
+              <p className="text-sm">{placing === "region" ? "Click the middle of the area to label." : "Click the map where the point should go."}</p>
             )}
             {error && <p className="mt-2 text-xs text-primary">{error}</p>}
           </div>
