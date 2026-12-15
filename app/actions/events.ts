@@ -1,5 +1,5 @@
 "use server";
-import { db } from "@/db"; import { events, signups, pilotSheets } from "@/db/schema"; import { applyMapPoint } from "@/lib/mapPoi"; import { requireAdmin } from "./helpers"; import { eq, inArray, sql } from "drizzle-orm"; import { redirect } from "next/navigation";
+import { db } from "@/db"; import { events, signups, pilotSheets, mapPois } from "@/db/schema";  import { requireAdmin } from "./helpers"; import { eq, inArray, sql } from "drizzle-orm"; import { redirect } from "next/navigation";
 const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -33,6 +33,17 @@ export async function saveEvent(formData: FormData) {
   if (raw) { try { body = JSON.parse(raw); } catch { body = emptyDoc; } }
   const eventDates = formData.getAll("eventDates").map((d) => String(d).trim()).filter(Boolean);
 
+  // Where the mission takes place: an existing map point (not a region label)
+  const hasLocationField = formData.has("locationPoiId");
+  const locRaw = String(formData.get("locationPoiId") || "");
+  let locationPoiId: string | null = null;
+  if (locRaw) {
+    if (!/^[0-9a-f-]{36}$/i.test(locRaw)) throw new Error("Pick a point from the map");
+    const point = await db.query.mapPois.findFirst({ where: eq(mapPois.id, locRaw) });
+    if (!point || point.region) throw new Error("The location must be a point on the map");
+    locationPoiId = point.id;
+  }
+
   const requiredIds = [...new Set(formData.getAll("requiredPilots").map((v) => String(v)).filter(Boolean))];
   if (requiredIds.length) {
     if (!slotCount) throw new Error("Set a slot count to pre-slot required pilots");
@@ -45,15 +56,14 @@ export async function saveEvent(formData: FormData) {
     let event;
     if (id) {
       await tx.execute(sql`SELECT 1 FROM events WHERE id = ${id} FOR UPDATE`);
-      await tx.update(events).set({ title, body, eventDates, slotCount }).where(eq(events.id, id));
+      await tx.update(events).set({ title, body, eventDates, slotCount, ...(hasLocationField ? { locationPoiId } : {}) }).where(eq(events.id, id));
       event = await tx.query.events.findFirst({ where: eq(events.id, id) });
       if (!event) throw new Error("Mission not found");
     } else {
-      const values = { title, slug: `${slugify(title)}-${Date.now()}`, body, eventDates, slotCount };
+      const values = { title, slug: `${slugify(title)}-${Date.now()}`, body, eventDates, slotCount, locationPoiId };
       [event] = await tx.insert(events).values({ ...values, createdBy: user.id }).returning();
     }
     await syncRequiredPilots(tx, event.id, slotCount, requiredIds);
-    await applyMapPoint(tx, "event", event.id, formData, user.id);
     return event.slug;
   });
   redirect(`/events/${slug}`);

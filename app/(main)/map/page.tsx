@@ -2,10 +2,13 @@ import { getOptionalUser } from "@/app/actions/helpers";
 import { loadMapPois } from "@/lib/mapData";
 import { WorldMapClient } from "@/components/WorldMapClient";
 
-export default async function MapPage({ searchParams }: { searchParams: Promise<{ focus?: string }> }) {
+export default async function MapPage({ searchParams }: { searchParams: Promise<{ focus?: string; mission?: string }> }) {
   const user = await getOptionalUser();
   const isAdmin = user?.role === "admin";
-  const focus = (await searchParams).focus ?? null;
-  const pois = await loadMapPois({ isAdmin, focusId: focus });
-  return <WorldMapClient pois={pois} isAdmin={isAdmin} focusId={pois.some((p) => p.id === focus) ? focus : null} />;
+  const { focus = null, mission = null } = await searchParams;
+  const missionId = mission && /^[0-9a-f-]{36}$/i.test(mission) ? mission : null;
+  // "Show on map" from a mission reveals that mission at its point for this page load only
+  const pois = await loadMapPois({ isAdmin, focusMissionId: missionId });
+  const focusId = pois.some((p) => p.id === focus) ? focus : null;
+  return <WorldMapClient pois={pois} isAdmin={isAdmin} focusId={focusId} />;
 }

@@ -8,7 +8,7 @@ import type { MapPoi } from "@/lib/mapTypes";
 
 type Result = { ok: boolean; error?: string };
 
-const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", event: "Mission", manual: "Custom", region: "Region" };
+const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", manual: "Custom", region: "Region" };
 
 export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isAdmin: boolean; focusId: string | null }) {
   const router = useRouter();
@@ -131,8 +131,8 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                         <div className="mt-1 text-[11px] uppercase tracking-wider text-text-mid">
                           {p.hidden && "Hidden on map · "}
                           {p.entryHidden && "Entry hidden · "}
-                          {p.archived && "Older mission · "}
-                          {!p.hidden && !p.entryHidden && !p.archived && "Visible"}
+                          {p.missions.length > 0 && `${p.missions.length} mission${p.missions.length === 1 ? "" : "s"}`}
+                          {!p.hidden && !p.entryHidden && p.missions.length === 0 && "Visible"}
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {(p.kind === "manual" || p.kind === "region") && editing?.id !== p.id && (
@@ -151,7 +151,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                             disabled={pending}
                             className="!px-2 !py-1 text-xs"
                             onClick={() => {
-                              if (window.confirm(p.kind === "manual" || p.kind === "region" ? `Delete "${p.label}"?` : `Remove "${p.label}" from the map? The ${KIND_LABEL[p.kind].toLowerCase()} itself isn't deleted.`)) run(() => deletePoi(p.id));
+                              if (window.confirm((p.kind === "manual" || p.kind === "region" ? `Delete "${p.label}"?` : `Remove "${p.label}" from the map? The intel entry itself isn't deleted.`) + (p.missions.length ? " Its missions will lose their location." : ""))) run(() => deletePoi(p.id));
                             }}
                           >
                             {p.kind === "manual" || p.kind === "region" ? "Delete" : "Remove"}

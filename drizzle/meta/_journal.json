@@ -99,6 +99,13 @@
       "when": 13,
       "tag": "0014_map_regions",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 14,
+      "tag": "0015_mission_locations",
+      "breakpoints": true
     }
   ]
 }

@@ -64,3 +64,15 @@
 
 /* Region labels: text only, no dot. They live on the map (grow as you zoom in) and fade out when zoomed far in. */
 .wm-region { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; font-family: "Rajdhani", "Share Tech Mono", ui-monospace, sans-serif; font-weight: 700; letter-spacing: 0.35em; text-transform: uppercase; color: rgba(215, 247, 252, 0.88); text-shadow: 0 0 0.25em rgba(95, 214, 224, 0.8), 0 0 0.6em rgba(0, 0, 0, 0.95); }
+
+/* Hover card listing the missions that take place at a point */
+.wm-poi.wm-open { z-index: 20; }
+.wm-card { position: absolute; left: 10px; top: 10px; z-index: 30; min-width: 190px; max-width: 270px; padding: 8px 10px; background: rgba(5, 8, 10, 0.94); border: 1px solid rgba(255, 107, 97, 0.65); box-shadow: 0 0 14px rgba(0, 0, 0, 0.75); color: #ffe3df; font: 12px/1.4 "Share Tech Mono", ui-monospace, monospace; cursor: default; }
+.wm-card::before { content: ""; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; } /* keeps the card open while the mouse moves from the dot onto it */
+.wm-card-title { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.wm-card-sub { margin-top: 6px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #9fb0b3; }
+.wm-card ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.wm-card a { display: block; padding: 2px 0; color: #7fe3ec; text-decoration: none; }
+.wm-card a:hover { text-decoration: underline; }
+.wm-card .wm-older { color: #9fb0b3; }
+.wm-poi.wm-selected .wm-dot { box-shadow: 0 0 0 3px #7fe3ec, 0 0 14px 4px rgba(127, 227, 236, 0.9); }

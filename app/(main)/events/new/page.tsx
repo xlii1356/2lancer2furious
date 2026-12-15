@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/app/actions/helpers"; import { MapPicker } from "@/components/MapPicker"; import { loadMapPois } from "@/lib/mapData"; import { saveEvent } from "@/app/actions/events"; import { RichTextEditor } from "@/components/RichTextEditor"; import { DateListInput } from "@/components/DateListInput"; import { db } from "@/db"; import { events, pilotSheets, signups, users, mapPois } from "@/db/schema"; import { and, asc, eq } from "drizzle-orm"; import { notFound } from "next/navigation";
+import { requireAdmin } from "@/app/actions/helpers"; import { LocationPicker } from "@/components/LocationPicker"; import { loadMapPois } from "@/lib/mapData"; import { saveEvent } from "@/app/actions/events"; import { RichTextEditor } from "@/components/RichTextEditor"; import { DateListInput } from "@/components/DateListInput"; import { db } from "@/db"; import { events, pilotSheets, signups, users } from "@/db/schema"; import { and, asc, eq } from "drizzle-orm"; import { notFound } from "next/navigation";
 export default async function NewEvent({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requireAdmin();
   const id = (await searchParams).id;
@@ -7,8 +7,7 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
   const roster = await db.select({ userId: users.id, username: users.username, callsign: pilotSheets.callsign, name: pilotSheets.name }).from(pilotSheets).innerJoin(users, eq(users.id, pilotSheets.userId)).orderBy(asc(pilotSheets.callsign));
   const requiredNow = event ? await db.select({ userId: signups.userId }).from(signups).where(and(eq(signups.eventId, event.id), eq(signups.required, true))) : [];
   const requiredIds = new Set(requiredNow.map((r) => r.userId));
-  const existingPoi = event ? await db.query.mapPois.findFirst({ where: eq(mapPois.eventId, event.id) }) : null;
-  const mapContext = (await loadMapPois({ isAdmin: true })).filter((p) => p.id !== existingPoi?.id);
+  const locationChoices = await loadMapPois({ isAdmin: true });
   return (
     <>
       <h1 className="text-3xl font-bold">{event ? "Edit mission" : "New mission"}</h1>
@@ -35,7 +34,7 @@ export default async function NewEvent({ searchParams }: { searchParams: Promise
             <p className="mt-3 text-sm text-text-mid">No pilots on the roster yet.</p>
           )}
         </fieldset>
-        <div>World map location <span className="text-xs text-text-mid">(optional)</span><div className="mt-2"><MapPicker defaultPoint={existingPoi ? { x: existingPoi.x, y: existingPoi.y } : null} pois={mapContext} /></div></div>
+        <div>Location on the world map <span className="text-xs text-text-mid">(optional)</span><div className="mt-2"><LocationPicker points={locationChoices} defaultId={event?.locationPoiId ?? null} /></div></div>
         <button>{event ? "Save changes" : "Create mission"}</button>
       </form>
     </>

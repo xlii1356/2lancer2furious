@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MapPoi } from "@/lib/mapTypes";
 import "./worldmap.css";
@@ -27,6 +28,9 @@ export function MapViewer({
   crosshair = false,
   pick = null,
   context = false,
+  selectMode = false,
+  selectedId = null,
+  onSelect,
   children,
 }: {
   pois: MapPoi[];
@@ -36,6 +40,9 @@ export function MapViewer({
   crosshair?: boolean;
   pick?: { x: number; y: number } | null;
   context?: boolean; // points are shown dimmed and can't be clicked (used when choosing a location)
+  selectMode?: boolean; // clicking a point selects it (used when choosing a mission's location)
+  selectedId?: string | null;
+  onSelect?: (id: string) => void;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -44,6 +51,8 @@ export function MapViewer({
   const [vp, setVp] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ s: 1, tx: 0, ty: 0 });
   const [dragging, setDragging] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const viewRef = useRef(view);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture>(null);
@@ -144,6 +153,7 @@ export function MapViewer({
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     try { boxRef.current?.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    setPinnedId(null);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 1) {
       gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
@@ -252,12 +262,16 @@ export function MapViewer({
               </div>
             ))}
           {pois.filter((p) => p.kind !== "region").map((p) => {
-            const clickable = !context && !!p.href;
+            const hasMissions = p.missions.length > 0;
+            const open = !context && !selectMode && hasMissions && (hoverId === p.id || pinnedId === p.id || p.id === focusId);
+            const clickable = selectMode || (!context && (hasMissions || !!p.href));
             return (
               <div
                 key={p.id}
-                className={`wm-poi ${p.kind === "manual" ? "wm-manual" : ""} ${p.hidden || p.entryHidden ? "wm-hidden" : ""} ${p.archived ? "wm-archived" : ""} ${context ? "wm-context" : ""} ${p.id === focusId ? "wm-focus" : ""} ${clickable ? "" : "wm-static"}`}
+                className={`wm-poi ${p.kind === "manual" ? "wm-manual" : ""} ${p.hidden || p.entryHidden ? "wm-hidden" : ""} ${context ? "wm-context" : ""} ${p.id === focusId ? "wm-focus" : ""} ${selectMode && selectedId === p.id ? "wm-selected" : ""} ${clickable ? "" : "wm-static"} ${open ? "wm-open" : ""}`}
                 style={{ left: p.x * nat.w, top: p.y * nat.h }}
+                onMouseEnter={() => setHoverId(p.id)}
+                onMouseLeave={() => setHoverId((h) => (h === p.id ? null : h))}
               >
                 <button
                   type="button"
@@ -265,13 +279,34 @@ export function MapViewer({
                   aria-label={p.label}
                   tabIndex={clickable ? 0 : -1}
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => clickable && p.href && router.push(p.href)}
+                  onClick={() => {
+                    if (selectMode) onSelect?.(p.id);
+                    else if (context) return;
+                    else if (hasMissions) setPinnedId((id) => (id === p.id ? null : p.id));
+                    else if (p.href) router.push(p.href);
+                  }}
                 />
                 <span className="wm-label">
                   {p.label}
                   {p.hidden || p.entryHidden ? " · hidden" : ""}
-                  {p.archived ? " · archived" : ""}
                 </span>
+                {open && (
+                  <div className="wm-card" onPointerDown={(e) => e.stopPropagation()}>
+                    <div className="wm-card-title">{p.label}</div>
+                    {p.href && <Link href={p.href}>Open intel entry →</Link>}
+                    <div className="wm-card-sub">{p.missions.length === 1 ? "Mission here" : "Missions here"}</div>
+                    <ul>
+                      {p.missions.map((m) => (
+                        <li key={m.id}>
+                          <Link href={m.href} className={m.older ? "wm-older" : ""}>
+                            {m.title}
+                            {m.older ? " (older)" : ""}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             );
           })}
