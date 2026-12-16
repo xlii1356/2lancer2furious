@@ -10,7 +10,8 @@ export type MapPoi = {
   label: string;
   x: number; // 0..1 across the map image
   y: number; // 0..1 down the map image
-  href: string | null; // the linked intel entry, if any
+  href: string | null; // the intel page this point or label opens, if any
+  linkIntelId: string | null; // for custom points and region labels: the intel entry they link to
   kind: "intel" | "manual" | "region"; // region = a text-only area label, no dot
   size: "s" | "m" | "l"; // text size for region labels
   hidden: boolean; // hidden by an admin on the map

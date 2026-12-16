@@ -254,8 +254,10 @@ export function MapViewer({
             .map((p) => (
               <div
                 key={p.id}
-                className="wm-region"
+                className={`wm-region ${p.href && !context ? "wm-region-link" : ""}`}
                 style={{ left: p.x * nat.w, top: p.y * nat.h, fontSize: nat.w * REGION_SIZE[p.size], opacity: regionFade * (p.hidden ? 0.5 : 1) * (context ? 0.5 : 1) }}
+                onPointerDown={p.href && !context ? (e) => e.stopPropagation() : undefined}
+                onClick={p.href && !context ? () => router.push(p.href!) : undefined}
               >
                 {p.label}
                 {p.hidden ? " · hidden" : ""}
@@ -265,6 +267,12 @@ export function MapViewer({
             const hasMissions = p.missions.length > 0;
             const open = !context && !selectMode && hasMissions && (hoverId === p.id || pinnedId === p.id || p.id === focusId);
             const clickable = selectMode || (!context && (hasMissions || !!p.href));
+            const activate = () => {
+              if (selectMode) onSelect?.(p.id);
+              else if (context) return;
+              else if (hasMissions) setPinnedId((id) => (id === p.id ? null : p.id));
+              else if (p.href) router.push(p.href);
+            };
             return (
               <div
                 key={p.id}
@@ -279,21 +287,20 @@ export function MapViewer({
                   aria-label={p.label}
                   tabIndex={clickable ? 0 : -1}
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => {
-                    if (selectMode) onSelect?.(p.id);
-                    else if (context) return;
-                    else if (hasMissions) setPinnedId((id) => (id === p.id ? null : p.id));
-                    else if (p.href) router.push(p.href);
-                  }}
+                  onClick={activate}
                 />
-                <span className="wm-label">
+                <span
+                  className={`wm-label ${clickable && !selectMode ? "wm-label-link" : ""}`}
+                  onPointerDown={clickable && !selectMode ? (e) => e.stopPropagation() : undefined}
+                  onClick={clickable && !selectMode ? activate : undefined}
+                >
                   {p.label}
                   {p.hidden || p.entryHidden ? " · hidden" : ""}
                 </span>
                 {open && (
                   <div className="wm-card" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="wm-card-title">{p.label}</div>
-                    {p.href && <Link href={p.href}>Open intel entry →</Link>}
+                    {p.href && <Link href={p.href}>Open intel page →</Link>}
                     <div className="wm-card-sub">{p.missions.length === 1 ? "Mission here" : "Missions here"}</div>
                     <ul>
                       {p.missions.map((m) => (

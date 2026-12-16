@@ -1,4 +1,5 @@
 import { desc, eq, isNotNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { events, intelEntries, mapPois } from "@/db/schema";
 import type { MapMission, MapPoi } from "./mapTypes";
@@ -28,10 +29,12 @@ export async function loadMapPois({ isAdmin, focusMissionId = null }: { isAdmin:
     byPoi.set(m.poiId, list);
   }
 
+  const linked = alias(intelEntries, "linked_intel");
   const rows = await db
-    .select({ poi: mapPois, intelName: intelEntries.name, intelSlug: intelEntries.slug, intelHidden: intelEntries.hidden })
+    .select({ poi: mapPois, intelName: intelEntries.name, intelSlug: intelEntries.slug, intelHidden: intelEntries.hidden, linkSlug: linked.slug, linkHidden: linked.hidden })
     .from(mapPois)
-    .leftJoin(intelEntries, eq(mapPois.intelId, intelEntries.id));
+    .leftJoin(intelEntries, eq(mapPois.intelId, intelEntries.id))
+    .leftJoin(linked, eq(mapPois.linkIntelId, linked.id));
 
   const out: MapPoi[] = [];
   for (const r of rows) {
@@ -44,7 +47,8 @@ export async function loadMapPois({ isAdmin, focusMissionId = null }: { isAdmin:
       label: poi.label || r.intelName || "Unnamed",
       x: poi.x,
       y: poi.y,
-      href: kind === "intel" && r.intelSlug ? `/intel/${r.intelSlug}` : null,
+      href: kind === "intel" && r.intelSlug ? `/intel/${r.intelSlug}` : kind !== "intel" && r.linkSlug && (isAdmin || !r.linkHidden) ? `/intel/${r.linkSlug}` : null,
+      linkIntelId: poi.linkIntelId,
       kind,
       size: poi.size === "s" || poi.size === "l" ? poi.size : "m",
       hidden: poi.hidden,

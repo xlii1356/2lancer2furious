@@ -1,3 +1,6 @@
+import { asc } from "drizzle-orm";
+import { db } from "@/db";
+import { intelEntries } from "@/db/schema";
 import { getOptionalUser } from "@/app/actions/helpers";
 import { loadMapPois } from "@/lib/mapData";
 import { WorldMapClient } from "@/components/WorldMapClient";
@@ -10,5 +13,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   // "Show on map" from a mission reveals that mission at its point for this page load only
   const pois = await loadMapPois({ isAdmin, focusMissionId: missionId });
   const focusId = pois.some((p) => p.id === focus) ? focus : null;
-  return <WorldMapClient pois={pois} isAdmin={isAdmin} focusId={focusId} />;
+  // Intel entries an admin can link a label to
+  const intelOptions = isAdmin ? await db.select({ id: intelEntries.id, name: intelEntries.name, category: intelEntries.category }).from(intelEntries).orderBy(asc(intelEntries.name)) : [];
+  return <WorldMapClient pois={pois} isAdmin={isAdmin} focusId={focusId} intelOptions={intelOptions} />;
 }

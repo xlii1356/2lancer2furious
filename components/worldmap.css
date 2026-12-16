@@ -76,3 +76,9 @@
 .wm-card a:hover { text-decoration: underline; }
 .wm-card .wm-older { color: #9fb0b3; }
 .wm-poi.wm-selected .wm-dot { box-shadow: 0 0 0 3px #7fe3ec, 0 0 14px 4px rgba(127, 227, 236, 0.9); }
+
+/* Labels that link to an intel page */
+.wm-region.wm-region-link { pointer-events: auto; cursor: pointer; }
+.wm-region.wm-region-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 0.15em; }
+.wm-label.wm-label-link { pointer-events: auto; cursor: pointer; }
+.wm-label.wm-label-link:hover { background: rgba(255, 107, 97, 0.25); }

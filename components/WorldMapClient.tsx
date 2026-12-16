@@ -10,14 +10,17 @@ type Result = { ok: boolean; error?: string };
 
 const KIND_LABEL: Record<MapPoi["kind"], string> = { intel: "Intel", manual: "Custom", region: "Region" };
 
-export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isAdmin: boolean; focusId: string | null }) {
+type IntelOption = { id: string; name: string; category: string };
+
+export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois: MapPoi[]; isAdmin: boolean; focusId: string | null; intelOptions: IntelOption[] }) {
   const router = useRouter();
   const [top, setTop] = useState(96);
   const [open, setOpen] = useState(false);
   const [placing, setPlacing] = useState<"point" | "region" | null>(null);
   const [size, setSize] = useState<"s" | "m" | "l">("m");
   const [moving, setMoving] = useState<MapPoi | null>(null);
-  const [editing, setEditing] = useState<{ id: string; label: string; size: "s" | "m" | "l" } | null>(null);
+  const [linkId, setLinkId] = useState("");
+  const [editing, setEditing] = useState<{ id: string; label: string; size: "s" | "m" | "l"; linkId: string } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -52,12 +55,22 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
       }
     });
 
-  const save = (d: { x: number; y: number }) => run(() => createManualPoi(name, d.x, d.y, { region: placing === "region", size }), cancelPlacing);
+  const save = (d: { x: number; y: number }) => run(() => createManualPoi(name, d.x, d.y, { region: placing === "region", size, linkIntelId: linkId || null }), cancelPlacing);
+
+  const intelSelect = (value: string, onChange: (v: string) => void) => (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Link to intel page" className="min-w-0">
+      <option value="">No intel link</option>
+      {intelOptions.map((o) => (
+        <option key={o.id} value={o.id}>{o.name}</option>
+      ))}
+    </select>
+  );
 
   const cancelPlacing = () => {
     setPlacing(null);
     setMoving(null);
     setSize("m");
+    setLinkId("");
     setDraft(null);
     setName("");
     setError(null);
@@ -111,8 +124,9 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                                 <option value="l">Large text</option>
                               </select>
                             )}
+                            {intelSelect(editing.linkId, (v) => setEditing({ ...editing, linkId: v }))}
                             <div className="flex gap-2">
-                              <button type="button" disabled={pending || !editing.label.trim()} className="!px-2 !py-1 text-xs" onClick={() => run(() => updatePoi(p.id, { label: editing.label, size: editing.size }), () => setEditing(null))}>
+                              <button type="button" disabled={pending || !editing.label.trim()} className="!px-2 !py-1 text-xs" onClick={() => run(() => updatePoi(p.id, { label: editing.label, size: editing.size, linkIntelId: editing.linkId || null }), () => setEditing(null))}>
                                 Save
                               </button>
                               <button type="button" className="!px-2 !py-1 text-xs" onClick={() => { setEditing(null); setError(null); }}>
@@ -131,12 +145,13 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                         <div className="mt-1 text-[11px] uppercase tracking-wider text-text-mid">
                           {p.hidden && "Hidden on map · "}
                           {p.entryHidden && "Entry hidden · "}
+                          {p.kind !== "intel" && p.linkIntelId && `Links to ${intelOptions.find((o) => o.id === p.linkIntelId)?.name ?? "intel"} · `}
                           {p.missions.length > 0 && `${p.missions.length} mission${p.missions.length === 1 ? "" : "s"}`}
-                          {!p.hidden && !p.entryHidden && p.missions.length === 0 && "Visible"}
+                          {!p.hidden && !p.entryHidden && p.missions.length === 0 && !p.linkIntelId && "Visible"}
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {(p.kind === "manual" || p.kind === "region") && editing?.id !== p.id && (
-                            <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setEditing({ id: p.id, label: p.label, size: p.size }); setError(null); }}>
+                            <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setEditing({ id: p.id, label: p.label, size: p.size, linkId: p.linkIntelId ?? "" }); setError(null); }}>
                               Edit
                             </button>
                           )}
@@ -193,6 +208,7 @@ export function WorldMapClient({ pois, isAdmin, focusId }: { pois: MapPoi[]; isA
                     <option value="l">Large text</option>
                   </select>
                 )}
+                {intelSelect(linkId, setLinkId)}
                 <button type="button" disabled={pending || !name.trim()} onClick={() => save(draft)}>
                   {placing === "region" ? "Save label" : "Save point"}
                 </button>
