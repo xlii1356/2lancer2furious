@@ -7,6 +7,7 @@ import { getOptionalUser } from "@/app/actions/helpers";
 import { claimSlot, releaseSlot } from "@/app/actions/signups";
 import { deleteEvent } from "@/app/actions/events";
 import { TiptapRenderer } from "@/components/TiptapRenderer";
+import { CollapsibleContent } from "@/components/CollapsibleContent";
 import { Avatar } from "@/components/Avatar";
 import { DeleteButton } from "@/components/DeleteButton";
 
@@ -121,7 +122,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </div>
             </div>
             <div className="prose-content text-text-hi">
-              <TiptapRenderer document={response.body as never} />
+              <CollapsibleContent>
+                <TiptapRenderer document={response.body as never} />
+              </CollapsibleContent>
             </div>
           </div>
         ))}
