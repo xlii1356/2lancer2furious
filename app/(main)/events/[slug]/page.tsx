@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { events, intelEntries, pilotSheets, responses, signups, users, mapPois } from "@/db/schema";
+import { events, eventNotes, intelEntries, pilotSheets, responses, signups, users, mapPois } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { getOptionalUser } from "@/app/actions/helpers";
 import { claimSlot, releaseSlot } from "@/app/actions/signups";
@@ -10,6 +10,12 @@ import { TiptapRenderer } from "@/components/TiptapRenderer";
 import { CollapsibleContent } from "@/components/CollapsibleContent";
 import { Avatar } from "@/components/Avatar";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RichTextEditor } from "@/components/RichTextEditor";
+import { NotesToggle } from "@/components/NotesToggle";
+import { SessionNotesPanel } from "@/components/SessionNotesPanel";
+import { saveEventNotes } from "@/app/actions/eventNotes";
+
+const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const user = await getOptionalUser();
@@ -40,10 +46,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const locPoi = event.locationPoiId ? await db.query.mapPois.findFirst({ where: eq(mapPois.id, event.locationPoiId) }) : null;
   const locIntel = locPoi?.intelId ? await db.query.intelEntries.findFirst({ where: eq(intelEntries.id, locPoi.intelId) }) : null;
   const locVisible = !!locPoi && (isAdmin || (!locPoi.hidden && !locIntel?.hidden));
+  const notesRow = await db.select({ note: eventNotes, editor: users }).from(eventNotes).leftJoin(users, eq(users.id, eventNotes.updatedBy)).where(eq(eventNotes.eventId, event.id)).then((r) => r[0]);
+  const linkTargets = user ? await db.select({ name: intelEntries.name, slug: intelEntries.slug, category: intelEntries.category, hidden: intelEntries.hidden }).from(intelEntries).where(isAdmin ? undefined : eq(intelEntries.hidden, false)).orderBy(asc(intelEntries.name)) : [];
   const openSlots = event.slotCount ? Math.max(0, event.slotCount - claims.length) : 0;
 
   return (
-    <article>
+    <>
+    <article className="lg:max-w-[calc(100vw-90px-23rem)]">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-text-hi">{event.title}</h1>
@@ -130,5 +139,41 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         ))}
       </section>
     </article>
+
+    <SessionNotesPanel edited={notesRow?.note.updatedBy ? `Last edited by ${notesRow.editor?.username || notesRow.editor?.name} · ${notesRow.note.updatedAt.toLocaleString()}` : undefined}>
+      {user ? (
+        <NotesToggle
+          readView={
+            notesRow ? (
+              <div className="prose-content text-text-hi">
+                <TiptapRenderer document={notesRow.note.body as never} />
+              </div>
+            ) : (
+              <p className="text-text-mid">No session notes yet — click the pencil to add some.</p>
+            )
+          }
+          editView={
+            <div className="border border-separator bg-void p-3">
+              <p className="text-xs text-text-mid">Shared notes any pilot can add to or edit.</p>
+              <form action={saveEventNotes} className="mt-3 space-y-3">
+                <input type="hidden" name="eventId" value={event.id} />
+                <input type="hidden" name="slug" value={slug} />
+                <RichTextEditor name="body" defaultValue={(notesRow?.note.body as object) || emptyDoc} linkTargets={linkTargets} />
+                <button className="w-full">Save notes</button>
+              </form>
+            </div>
+          }
+        />
+      ) : notesRow ? (
+        <div className="prose-content mt-3 text-text-hi">
+          <TiptapRenderer document={notesRow.note.body as never} />
+        </div>
+      ) : (
+        <p className="mt-3 text-text-mid">
+          No session notes yet — <Link className="text-primary" href="/signin">log in</Link> to add some.
+        </p>
+      )}
+    </SessionNotesPanel>
+    </>
   );
 }
