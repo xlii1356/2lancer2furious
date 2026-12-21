@@ -31,7 +31,7 @@ export default async function NewIntelEntry({ searchParams }: { searchParams: Pr
         </label>
         <label>Picture<ImageUpload name="imageUrl" defaultValue={entry?.imageUrl} /></label>
         <div>Write-up<RichTextEditor name="body" defaultValue={entry?.body as object} linkTargets={linkTargets} /></div>
-        <div>World map location <span className="text-xs text-text-mid">(optional)</span><div className="mt-2"><MapPicker defaultPoint={existingPoi ? { x: existingPoi.x, y: existingPoi.y } : null} pois={mapContext} /></div></div>
+        <div>World map location <span className="text-xs text-text-mid">(optional)</span><div className="mt-2"><MapPicker defaultPoint={existingPoi ? { x: existingPoi.x, y: existingPoi.y } : null} pois={mapContext} defaultImportance={existingPoi?.importance === "low" || existingPoi?.importance === "medium" ? existingPoi.importance : "high"} /></div></div>
         <button>{entry ? "Save changes" : "Post"}</button>
       </form>
     </>

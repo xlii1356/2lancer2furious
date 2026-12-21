@@ -51,6 +51,7 @@ export async function loadMapPois({ isAdmin, focusMissionId = null }: { isAdmin:
       linkIntelId: poi.linkIntelId,
       kind,
       size: poi.size === "s" || poi.size === "l" ? poi.size : "m",
+      importance: poi.importance === "low" || poi.importance === "medium" ? poi.importance : "high",
       hidden: poi.hidden,
       entryHidden,
       missions: byPoi.get(poi.id) ?? [],

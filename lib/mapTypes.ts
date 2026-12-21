@@ -14,6 +14,7 @@ export type MapPoi = {
   linkIntelId: string | null; // for custom points and region labels: the intel entry they link to
   kind: "intel" | "manual" | "region"; // region = a text-only area label, no dot
   size: "s" | "m" | "l"; // text size for region labels
+  importance: "low" | "medium" | "high"; // makes the dot and its label smaller/dimmer (never shown as text)
   hidden: boolean; // hidden by an admin on the map
   entryHidden: boolean; // the linked intel entry itself is hidden
   missions: MapMission[]; // missions that take place at this point

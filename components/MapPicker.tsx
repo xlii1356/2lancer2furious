@@ -9,7 +9,7 @@ type Point = { x: number; y: number };
 
 // "Choose on map" for the intel / mission forms. It opens the map in an overlay so the form (and anything
 // already typed into it) stays put, and passes the chosen spot along with the form as hidden fields.
-export function MapPicker({ defaultPoint, pois }: { defaultPoint: Point | null; pois: MapPoi[] }) {
+export function MapPicker({ defaultPoint, pois, defaultImportance = "high" }: { defaultPoint: Point | null; pois: MapPoi[]; defaultImportance?: "low" | "medium" | "high" }) {
   const [point, setPoint] = useState<Point | null>(defaultPoint);
   const [draft, setDraft] = useState<Point | null>(defaultPoint);
   const [open, setOpen] = useState(false);
@@ -31,6 +31,11 @@ export function MapPicker({ defaultPoint, pois }: { defaultPoint: Point | null; 
           <>
             <span className="text-sm text-text-mid">Location set — saves when you save this form</span>
             <button type="button" onClick={() => setPoint(null)}>Clear</button>
+            <select name="mapImportance" defaultValue={defaultImportance} aria-label="Map importance">
+              <option value="high">High importance</option>
+              <option value="medium">Medium importance</option>
+              <option value="low">Low importance</option>
+            </select>
           </>
         )}
       </div>

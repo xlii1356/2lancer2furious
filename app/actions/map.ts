@@ -15,7 +15,7 @@ async function checkIntelLink(id: string | null | undefined): Promise<{ ok: true
   return entry ? { ok: true, id: entry.id } : { ok: false, error: "That intel entry no longer exists." };
 }
 
-export async function createManualPoi(label: string, x: number, y: number, opts: { region?: boolean; size?: string; linkIntelId?: string | null } = {}): Promise<Result> {
+export async function createManualPoi(label: string, x: number, y: number, opts: { region?: boolean; size?: string; linkIntelId?: string | null; importance?: string } = {}): Promise<Result> {
   const user = await requireAdmin();
   const name = String(label || "").trim().slice(0, 80);
   if (!name) return { ok: false, error: "Give the point a name." };
@@ -24,7 +24,7 @@ export async function createManualPoi(label: string, x: number, y: number, opts:
   if (!link.ok) return { ok: false, error: link.error };
   const region = !!opts.region;
   const size = opts.size === "s" || opts.size === "l" ? opts.size : "m";
-  await db.insert(mapPois).values({ label: name, x, y, region, size: region ? size : null, linkIntelId: link.id, createdBy: user.id });
+  await db.insert(mapPois).values({ label: name, x, y, region, size: region ? size : null, linkIntelId: link.id, importance: opts.importance === "low" || opts.importance === "medium" ? opts.importance : "high", createdBy: user.id });
   revalidatePath("/map");
   return { ok: true };
 }
@@ -46,7 +46,7 @@ export async function deletePoi(id: string): Promise<Result> {
 
 // Fix a typo, change a region label's text size, or move a point. Linked points take their name from the
 // intel entry or mission, so those are renamed by editing that entry.
-export async function updatePoi(id: string, patch: { label?: string; size?: string; x?: number; y?: number; linkIntelId?: string | null }): Promise<Result> {
+export async function updatePoi(id: string, patch: { label?: string; size?: string; x?: number; y?: number; linkIntelId?: string | null; importance?: string }): Promise<Result> {
   await requireAdmin();
   const poi = await db.query.mapPois.findFirst({ where: eq(mapPois.id, id) });
   if (!poi) return { ok: false, error: "That point no longer exists." };
@@ -63,6 +63,7 @@ export async function updatePoi(id: string, patch: { label?: string; size?: stri
     if (!link.ok) return { ok: false, error: link.error };
     set.linkIntelId = link.id;
   }
+  if (patch.importance !== undefined && !poi.region) set.importance = patch.importance === "low" || patch.importance === "medium" ? patch.importance : "high";
   if (patch.size !== undefined && poi.region) set.size = patch.size === "s" || patch.size === "l" ? patch.size : "m";
   if (patch.x !== undefined || patch.y !== undefined) {
     const { x, y } = patch;

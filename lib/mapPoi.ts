@@ -4,6 +4,10 @@ import { mapPois } from "@/db/schema";
 
 type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete">;
 
+function importanceOf(value: FormDataEntryValue | null): "low" | "medium" | "high" {
+  return value === "low" || value === "medium" ? value : "high";
+}
+
 function coord(value: FormDataEntryValue | null): number | null {
   if (value === null || value === "") return null;
   const n = Number(value);
@@ -17,8 +21,9 @@ export async function applyMapPoint(tx: Executor, kind: "intel" | "event", entry
   const y = coord(formData.get("mapY"));
   if (x !== null && y !== null) {
     const [existing] = await tx.select({ id: mapPois.id }).from(mapPois).where(eq(col, entryId)).limit(1);
-    if (existing) await tx.update(mapPois).set({ x, y }).where(eq(mapPois.id, existing.id));
-    else await tx.insert(mapPois).values({ x, y, createdBy: userId, intelId: kind === "intel" ? entryId : null, eventId: kind === "event" ? entryId : null });
+    const importance = importanceOf(formData.get("mapImportance"));
+    if (existing) await tx.update(mapPois).set({ x, y, importance }).where(eq(mapPois.id, existing.id));
+    else await tx.insert(mapPois).values({ x, y, importance, createdBy: userId, intelId: kind === "intel" ? entryId : null, eventId: kind === "event" ? entryId : null });
   } else if (formData.get("mapClear") === "1") {
     await tx.delete(mapPois).where(eq(col, entryId));
   }

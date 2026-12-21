@@ -120,6 +120,13 @@
       "when": 16,
       "tag": "0017_event_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 17,
+      "tag": "0018_map_importance",
+      "breakpoints": true
     }
   ]
 }

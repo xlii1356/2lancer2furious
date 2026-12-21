@@ -82,3 +82,12 @@
 .wm-region.wm-region-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 0.15em; }
 .wm-label.wm-label-link { pointer-events: auto; cursor: pointer; }
 .wm-label.wm-label-link:hover { background: rgba(255, 107, 97, 0.25); }
+
+/* Importance: high is the original look; medium and low are smaller and dimmer (this is never shown as text) */
+.wm-poi { --dot: 14px; --lbl: 12px; --bright: 1; --op: 1; opacity: var(--op); }
+.wm-poi.wm-imp-medium { --dot: 11px; --lbl: 10px; --bright: 0.85; --op: 0.85; }
+.wm-poi.wm-imp-low { --dot: 8px; --lbl: 8.5px; --bright: 0.65; --op: 0.7; }
+.wm-poi.wm-hidden { opacity: calc(var(--op) * 0.55); }
+.wm-poi.wm-context { opacity: calc(var(--op) * 0.45); }
+.wm-dot { width: var(--dot); height: var(--dot); left: calc(var(--dot) / -2); top: calc(var(--dot) / -2); filter: brightness(var(--bright)); }
+.wm-label { left: calc(var(--dot) / 2 + 7px); font-size: var(--lbl); line-height: calc(var(--lbl) + 8px); top: calc((var(--lbl) + 8px) / -2); filter: brightness(var(--bright)); }

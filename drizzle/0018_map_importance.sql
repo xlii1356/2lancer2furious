@@ -1,0 +1,1 @@
+ALTER TABLE map_pois ADD COLUMN IF NOT EXISTS importance text NOT NULL DEFAULT 'high';

@@ -276,7 +276,7 @@ export function MapViewer({
             return (
               <div
                 key={p.id}
-                className={`wm-poi ${p.kind === "manual" ? "wm-manual" : ""} ${p.hidden || p.entryHidden ? "wm-hidden" : ""} ${context ? "wm-context" : ""} ${p.id === focusId ? "wm-focus" : ""} ${selectMode && selectedId === p.id ? "wm-selected" : ""} ${clickable ? "" : "wm-static"} ${open ? "wm-open" : ""}`}
+                className={`wm-poi wm-imp-${p.importance} ${p.kind === "manual" ? "wm-manual" : ""} ${p.hidden || p.entryHidden ? "wm-hidden" : ""} ${context ? "wm-context" : ""} ${p.id === focusId ? "wm-focus" : ""} ${selectMode && selectedId === p.id ? "wm-selected" : ""} ${clickable ? "" : "wm-static"} ${open ? "wm-open" : ""}`}
                 style={{ left: p.x * nat.w, top: p.y * nat.h }}
                 onMouseEnter={() => setHoverId(p.id)}
                 onMouseLeave={() => setHoverId((h) => (h === p.id ? null : h))}
