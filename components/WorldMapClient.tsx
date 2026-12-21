@@ -21,7 +21,8 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
   const [moving, setMoving] = useState<MapPoi | null>(null);
   const [linkId, setLinkId] = useState("");
   const [importance, setImportance] = useState<"low" | "medium" | "high">("high");
-  const [editing, setEditing] = useState<{ id: string; label: string; size: "s" | "m" | "l"; linkId: string; importance: "low" | "medium" | "high" } | null>(null);
+  const [regionId, setRegionId] = useState("");
+  const [editing, setEditing] = useState<{ id: string; label: string; size: "s" | "m" | "l"; linkId: string; regionId: string; importance: "low" | "medium" | "high" } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,13 +57,23 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
       }
     });
 
-  const save = (d: { x: number; y: number }) => run(() => createManualPoi(name, d.x, d.y, { region: placing === "region", size, linkIntelId: linkId || null, importance }), cancelPlacing);
+  const save = (d: { x: number; y: number }) => run(() => createManualPoi(name, d.x, d.y, { region: placing === "region", size, linkIntelId: linkId || null, importance, regionId: placing === "point" ? regionId || null : null }), cancelPlacing);
 
   const intelSelect = (value: string, onChange: (v: string) => void) => (
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Link to intel page" className="min-w-0">
       <option value="">No intel link</option>
       {intelOptions.map((o) => (
         <option key={o.id} value={o.id}>{o.name}</option>
+      ))}
+    </select>
+  );
+
+  const regions = pois.filter((p) => p.kind === "region");
+  const regionSelect = (value: string, onChange: (v: string) => void) => (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Region" className="min-w-0">
+      <option value="">No region</option>
+      {regions.map((r) => (
+        <option key={r.id} value={r.id}>{r.label}{r.linkIntelId ? "" : " (no intel page)"}</option>
       ))}
     </select>
   );
@@ -79,6 +90,7 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
     setPlacing(null);
     setMoving(null);
     setImportance("high");
+    setRegionId("");
     setSize("m");
     setLinkId("");
     setDraft(null);
@@ -136,9 +148,10 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
                               </select>
                             )}
                             {p.kind !== "region" && importanceSelect(editing.importance, (v) => setEditing({ ...editing, importance: v }))}
+                            {p.kind !== "region" && regions.length > 0 && regionSelect(editing.regionId, (v) => setEditing({ ...editing, regionId: v }))}
                             {(p.kind === "manual" || p.kind === "region") && intelSelect(editing.linkId, (v) => setEditing({ ...editing, linkId: v }))}
                             <div className="flex gap-2">
-                              <button type="button" disabled={pending || (p.kind !== "intel" && !editing.label.trim())} className="!px-2 !py-1 text-xs" onClick={() => run(() => updatePoi(p.id, p.kind === "intel" ? { importance: editing.importance } : { label: editing.label, size: editing.size, linkIntelId: editing.linkId || null, importance: editing.importance }), () => setEditing(null))}>
+                              <button type="button" disabled={pending || (p.kind !== "intel" && !editing.label.trim())} className="!px-2 !py-1 text-xs" onClick={() => run(() => updatePoi(p.id, p.kind === "intel" ? { importance: editing.importance, regionId: editing.regionId || null } : p.kind === "manual" ? { label: editing.label, size: editing.size, linkIntelId: editing.linkId || null, importance: editing.importance, regionId: editing.regionId || null } : { label: editing.label, size: editing.size, linkIntelId: editing.linkId || null }), () => setEditing(null))}>
                                 Save
                               </button>
                               <button type="button" className="!px-2 !py-1 text-xs" onClick={() => { setEditing(null); setError(null); }}>
@@ -157,13 +170,14 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
                         <div className="mt-1 text-[11px] uppercase tracking-wider text-text-mid">
                           {p.hidden && "Hidden on map · "}
                           {p.entryHidden && "Entry hidden · "}
+                          {p.regionId && `In ${regions.find((r) => r.id === p.regionId)?.label ?? "a region"} · `}
                           {p.kind !== "intel" && p.linkIntelId && `Links to ${intelOptions.find((o) => o.id === p.linkIntelId)?.name ?? "intel"} · `}
                           {p.missions.length > 0 && `${p.missions.length} mission${p.missions.length === 1 ? "" : "s"}`}
                           {!p.hidden && !p.entryHidden && p.missions.length === 0 && !p.linkIntelId && "Visible"}
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {editing?.id !== p.id && (
-                            <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setEditing({ id: p.id, label: p.label, size: p.size, linkId: p.linkIntelId ?? "", importance: p.importance }); setError(null); }}>
+                            <button type="button" disabled={pending} className="!px-2 !py-1 text-xs" onClick={() => { setEditing({ id: p.id, label: p.label, size: p.size, linkId: p.linkIntelId ?? "", regionId: p.regionId ?? "", importance: p.importance }); setError(null); }}>
                               Edit
                             </button>
                           )}
@@ -221,6 +235,7 @@ export function WorldMapClient({ pois, isAdmin, focusId, intelOptions }: { pois:
                   </select>
                 )}
                 {placing === "point" && importanceSelect(importance, setImportance)}
+                {placing === "point" && regions.length > 0 && regionSelect(regionId, setRegionId)}
                 {intelSelect(linkId, setLinkId)}
                 <button type="button" disabled={pending || !name.trim()} onClick={() => save(draft)}>
                   {placing === "region" ? "Save label" : "Save point"}

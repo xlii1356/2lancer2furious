@@ -1,0 +1,1 @@
+ALTER TABLE map_pois ADD COLUMN IF NOT EXISTS region_poi_id uuid REFERENCES map_pois(id) ON DELETE SET NULL;

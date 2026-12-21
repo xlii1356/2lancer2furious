@@ -1,4 +1,4 @@
-import Link from "next/link"; import Image from "next/image"; import { notFound } from "next/navigation"; import { db } from "@/db"; import { intelEntries, intelNotes, users, mapPois } from "@/db/schema"; import { asc, eq } from "drizzle-orm"; import { getOptionalUser } from "@/app/actions/helpers"; import { deleteIntelEntry, setIntelHidden } from "@/app/actions/intel"; import { saveIntelNotes } from "@/app/actions/intelNotes"; import { TiptapRenderer } from "@/components/TiptapRenderer"; import { RichTextEditor } from "@/components/RichTextEditor"; import { NotesToggle } from "@/components/NotesToggle"; import { DeleteButton } from "@/components/DeleteButton";
+import Link from "next/link"; import Image from "next/image"; import { notFound } from "next/navigation"; import { loadRegionMembers } from "@/lib/mapData"; import { db } from "@/db"; import { intelEntries, intelNotes, users, mapPois } from "@/db/schema"; import { asc, eq } from "drizzle-orm"; import { getOptionalUser } from "@/app/actions/helpers"; import { deleteIntelEntry, setIntelHidden } from "@/app/actions/intel"; import { saveIntelNotes } from "@/app/actions/intelNotes"; import { TiptapRenderer } from "@/components/TiptapRenderer"; import { RichTextEditor } from "@/components/RichTextEditor"; import { NotesToggle } from "@/components/NotesToggle"; import { DeleteButton } from "@/components/DeleteButton";
 
 const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -9,6 +9,7 @@ export default async function IntelEntryPage({ params }: { params: Promise<{ slu
   const isAdmin = user?.role === "admin";
   if (!entry || (entry.hidden && !isAdmin)) notFound();
   const poi = await db.query.mapPois.findFirst({ where: eq(mapPois.intelId, entry.id) });
+  const members = await loadRegionMembers(entry.id, isAdmin);
   const linkTargets = user ? (await db.select({ name: intelEntries.name, slug: intelEntries.slug, category: intelEntries.category, hidden: intelEntries.hidden }).from(intelEntries).where(isAdmin ? undefined : eq(intelEntries.hidden, false)).orderBy(asc(intelEntries.name))).filter((t) => t.slug !== entry.slug) : [];
 
   const notesRow = await db.select({ note: intelNotes, editor: users }).from(intelNotes).leftJoin(users, eq(users.id, intelNotes.updatedBy)).where(eq(intelNotes.entryId, entry.id)).then((r) => r[0]);
@@ -31,6 +32,23 @@ export default async function IntelEntryPage({ params }: { params: Promise<{ slu
       )}
 
       <div className="prose-content mt-8 text-text-hi"><TiptapRenderer document={entry.body as never} /></div>
+
+      {members.length > 0 && (
+        <section className="mt-10 clear-both border-t border-separator pt-6">
+          <h2 className="text-xl font-bold uppercase tracking-wide text-text-hi">Locations in this region</h2>
+          <ul className="mt-3 divide-y divide-separator border border-separator">
+            {members.map((m) => (
+              <li key={m.id} className={`flex items-center justify-between gap-4 px-4 py-3 ${m.hidden ? "opacity-60" : ""}`}>
+                <span className="text-text-hi">
+                  {m.href ? <Link href={m.href} className="text-primary">{m.label}</Link> : m.label}
+                  {m.hidden && <span className="ml-2 text-xs uppercase tracking-widest text-text-mid">hidden</span>}
+                </span>
+                <Link href={`/map?focus=${m.id}`} className="shrink-0 text-sm text-text-mid hover:text-primary">Show on map</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-10 clear-both border-t border-separator pt-6">
         <h2 className="font-display text-xl font-bold uppercase tracking-wide text-text-hi">Notes</h2>

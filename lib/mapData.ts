@@ -1,4 +1,4 @@
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { events, intelEntries, mapPois } from "@/db/schema";
@@ -49,6 +49,7 @@ export async function loadMapPois({ isAdmin, focusMissionId = null }: { isAdmin:
       y: poi.y,
       href: kind === "intel" && r.intelSlug ? `/intel/${r.intelSlug}` : kind !== "intel" && r.linkSlug && (isAdmin || !r.linkHidden) ? `/intel/${r.linkSlug}` : null,
       linkIntelId: poi.linkIntelId,
+      regionId: poi.regionPoiId,
       kind,
       size: poi.size === "s" || poi.size === "l" ? poi.size : "m",
       importance: poi.importance === "low" || poi.importance === "medium" ? poi.importance : "high",
@@ -58,4 +59,28 @@ export async function loadMapPois({ isAdmin, focusMissionId = null }: { isAdmin:
     });
   }
   return out;
+}
+
+export type RegionMember = { id: string; label: string; href: string | null; hidden: boolean };
+
+// Points tagged with a region label that links to this intel entry, for the "Locations in this region" list.
+export async function loadRegionMembers(intelId: string, isAdmin: boolean): Promise<RegionMember[]> {
+  const regions = await db.select({ id: mapPois.id }).from(mapPois).where(and(eq(mapPois.region, true), eq(mapPois.linkIntelId, intelId)));
+  if (!regions.length) return [];
+  const linked = alias(intelEntries, "member_link");
+  const rows = await db
+    .select({ poi: mapPois, intelName: intelEntries.name, intelSlug: intelEntries.slug, intelHidden: intelEntries.hidden, linkSlug: linked.slug, linkHidden: linked.hidden })
+    .from(mapPois)
+    .leftJoin(intelEntries, eq(mapPois.intelId, intelEntries.id))
+    .leftJoin(linked, eq(mapPois.linkIntelId, linked.id))
+    .where(inArray(mapPois.regionPoiId, regions.map((r) => r.id)));
+
+  const out: RegionMember[] = [];
+  for (const r of rows) {
+    const entryHidden = !!r.poi.intelId && !!r.intelHidden;
+    if (!isAdmin && (r.poi.hidden || entryHidden)) continue;
+    const href = r.poi.intelId && r.intelSlug ? `/intel/${r.intelSlug}` : r.linkSlug && (isAdmin || !r.linkHidden) ? `/intel/${r.linkSlug}` : null;
+    out.push({ id: r.poi.id, label: r.poi.label || r.intelName || "Unnamed", href, hidden: r.poi.hidden || entryHidden });
+  }
+  return out.sort((a, b) => a.label.localeCompare(b.label));
 }
