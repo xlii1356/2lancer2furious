@@ -2,7 +2,6 @@ import { db } from "@/db"; import { mechScans, users } from "@/db/schema"; impor
 
 export default async function ScansPage() {
   const user = await getOptionalUser();
-  const isAdmin = user?.role === "admin";
 
   const rows = await db.select({ scan: mechScans, uploader: users }).from(mechScans).innerJoin(users, eq(users.id, mechScans.uploadedBy)).orderBy(desc(mechScans.createdAt));
   const scans = rows.map(({ scan, uploader }) => ({
@@ -14,9 +13,9 @@ export default async function ScansPage() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">OpFor Intel</h1>
+      <h1 className="text-3xl font-bold">OpFor</h1>
 
-      {isAdmin && (
+      {user && (
         <section className="mt-6 border border-separator bg-surface p-5">
           <h2 className="font-display text-lg font-bold uppercase tracking-wide text-text-hi">Upload scans</h2>
           <p className="mt-1 text-xs text-text-mid">Upload one or more Foundry scan exports (.json) or HTML files.</p>

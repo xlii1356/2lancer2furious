@@ -1,5 +1,5 @@
 "use server";
-import { db } from "@/db"; import { mechScans } from "@/db/schema"; import { requireAdmin } from "./helpers"; import { eq } from "drizzle-orm"; import { revalidatePath } from "next/cache";
+import { db } from "@/db"; import { mechScans } from "@/db/schema"; import { currentUser, requireAdmin } from "./helpers"; import { eq } from "drizzle-orm"; import { revalidatePath } from "next/cache";
 
 type FoundryPage = { text?: { content?: string } };
 type FoundryJournalEntry = { name?: string; pages?: FoundryPage[] };
@@ -23,7 +23,7 @@ function parseScanFile(rawText: string, fallbackName: string): { name: string; c
 }
 
 export async function uploadMechScans(formData: FormData) {
-  const user = await requireAdmin();
+  const user = await currentUser(); // any signed-in user can upload
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) throw new Error("Choose one or more scan files to upload");
 
