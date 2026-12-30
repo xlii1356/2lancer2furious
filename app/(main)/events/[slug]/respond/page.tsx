@@ -6,17 +6,30 @@ import { currentUser } from "@/app/actions/helpers";
 import { saveResponse } from "@/app/actions/responses";
 import { RichTextEditor } from "@/components/RichTextEditor";
 
-export default async function Respond({ params }: { params: Promise<{ slug: string }> }) {
+export default async function Respond({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ date?: string }>;
+}) {
   const user = await currentUser();
   const slug = (await params).slug;
   const event = await db.query.events.findFirst({ where: eq(events.slug, slug) });
   if (!event) notFound();
 
   const dates = (event.eventDates as string[]) || [];
-  const response = await db.query.responses.findFirst({
+
+  // Get all dates the user has already written for this event
+  const userResponses = await db.query.responses.findMany({
     where: and(eq(responses.eventId, event.id), eq(responses.authorId, user.id)),
-    orderBy: (r, { desc }) => desc(r.updatedAt),
+    columns: { date: true },
   });
+  const authoredDates = new Set(userResponses.map((r) => r.date));
+  const availableDates = dates.filter((d) => !authoredDates.has(d));
+
+  // Pre-selected date from URL query param
+  const preselectedDate = (await searchParams).date || availableDates[0] || "";
 
   return (
     <>
@@ -24,16 +37,19 @@ export default async function Respond({ params }: { params: Promise<{ slug: stri
       {dates.length === 0 && (
         <p className="mt-2 text-sm text-mission-failure">This mission has no dates set. Ask an admin to add dates first.</p>
       )}
+      {availableDates.length === 0 && (
+        <p className="mt-2 text-sm text-mission-failure">You&apos;ve already written up every date for this mission.</p>
+      )}
       <form action={saveResponse} className="mt-6 space-y-4">
         <input type="hidden" name="eventId" value={event.id} />
         <input type="hidden" name="slug" value={slug} />
         <label>
           Date
-          <select name="date" required defaultValue={response?.date} disabled={dates.length === 0}>
+          <select name="date" required defaultValue={preselectedDate} disabled={availableDates.length === 0}>
             <option value="" disabled>
               Select a date…
             </option>
-            {dates.map((d) => (
+            {availableDates.map((d) => (
               <option key={d} value={d}>
                 {d}
               </option>
@@ -42,9 +58,9 @@ export default async function Respond({ params }: { params: Promise<{ slug: stri
         </label>
         <div>
           Writeup
-          <RichTextEditor name="body" defaultValue={response?.body as object} allowVideo />
+          <RichTextEditor name="body" allowVideo />
         </div>
-        <button>{response ? "Update writeup" : "Post writeup"}</button>
+        <button>Post writeup</button>
       </form>
     </>
   );

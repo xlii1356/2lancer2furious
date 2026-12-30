@@ -51,6 +51,19 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const linkTargets = user ? await db.select({ name: intelEntries.name, slug: intelEntries.slug, category: intelEntries.category, hidden: intelEntries.hidden }).from(intelEntries).where(isAdmin ? undefined : eq(intelEntries.hidden, false)).orderBy(asc(intelEntries.name)) : [];
   const openSlots = event.slotCount ? Math.max(0, event.slotCount - claims.length) : 0;
 
+  // Compute which dates the user has written for, and which they haven't
+  const authoredDates = new Set<string>();
+  let userWriteupCount = 0;
+  if (user) {
+    for (const e of entries) {
+      if (e.response.authorId === user.id) {
+        authoredDates.add(e.response.date);
+        userWriteupCount++;
+      }
+    }
+  }
+  const unwrittenDates = dates.filter((d) => !authoredDates.has(d));
+
   return (
     <>
     <article className="lg:max-w-[calc(100vw-90px-23rem)]">
@@ -113,14 +126,16 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       {user ? (
         <div className="mt-8 space-x-4">
-          <Link className="button inline-block" href={`/events/${slug}/respond`}>
-            Write your writeup
-          </Link>
-          {user && (
-            <span className="text-sm text-text-mid">
-              {entries.filter((e) => e.response.authorId === user.id).length} writeup{entries.filter((e) => e.response.authorId === user.id).length !== 1 ? "s" : ""} posted
-            </span>
+          {unwrittenDates.length > 0 ? (
+            <Link className="button inline-block" href={`/events/${slug}/respond?date=${unwrittenDates[0]}`}>
+              Write your writeup
+            </Link>
+          ) : (
+            <span className="text-sm text-text-mid">All dates written up</span>
           )}
+          <span className="text-sm text-text-mid">
+            {userWriteupCount} writeup{userWriteupCount !== 1 ? "s" : ""} posted
+          </span>
         </div>
       ) : (
         <p className="mt-8 text-sm text-text-mid">
@@ -145,12 +160,19 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                     )}
                   </div>
                 </div>
-                {isOwner && (
-                  <DeleteButton
-                    action={deleteResponse.bind(null, response.id, slug)}
-                    label="writeup"
-                  />
-                )}
+                <div className="ml-auto flex gap-2">
+                  {isOwner && (
+                    <Link className="button" href={`/events/${slug}/respond?date=${response.date}`}>
+                      Edit
+                    </Link>
+                  )}
+                  {isOwner && (
+                    <DeleteButton
+                      action={deleteResponse.bind(null, response.id, slug)}
+                      label="writeup"
+                    />
+                  )}
+                </div>
               </div>
               <div className="prose-content text-text-hi">
                 <CollapsibleContent>
