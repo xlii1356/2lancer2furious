@@ -158,7 +158,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 <div>
                   <strong className="text-text-hi">{callsign || author.username || author.name}</strong>
                   <div className="text-sm text-text-mid">
-                    Date: {response.date} · Updated {response.updatedAt.toLocaleDateString()}
+                    Session Date: {response.date} · Posted on {response.updatedAt.toLocaleDateString()}
                     {isOwner && (
                       <span className="ml-2 text-xs text-text-mid">(you)</span>
                     )}
