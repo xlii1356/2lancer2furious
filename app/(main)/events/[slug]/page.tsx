@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { events, eventNotes, intelEntries, pilotSheets, responses, signups, users, mapPois } from "@/db/schema";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, desc } from "drizzle-orm";
 import { getOptionalUser } from "@/app/actions/helpers";
 import { claimSlot, releaseSlot } from "@/app/actions/signups";
 import { deleteEvent } from "@/app/actions/events";
@@ -34,13 +34,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     .from(responses)
     .innerJoin(users, eq(users.id, responses.authorId))
     .leftJoin(pilotSheets, eq(pilotSheets.userId, users.id))
-    .where(eq(responses.eventId, event.id));
+    .where(eq(responses.eventId, event.id))
+    .orderBy(desc(responses.date), desc(responses.updatedAt));
 
   const claimed = user ? claims.some(({ signup }) => signup.userId === user.id) : false;
   const myClaim = user ? claims.find(({ signup }) => signup.userId === user.id) : undefined;
   const iAmRequired = !!myClaim?.signup.required;
   const requiredNames = claims.filter(({ signup }) => signup.required).map(({ user: c }) => c.username || c.name || "Unknown pilot");
-  const hasWrittenUp = user ? entries.some(({ response }) => response.authorId === user.id) : false;
   const isAdmin = user?.role === "admin";
   const dates = (event.eventDates as string[]) || [];
   const locPoi = event.locationPoiId ? await db.query.mapPois.findFirst({ where: eq(mapPois.id, event.locationPoiId) }) : null;
@@ -111,9 +111,16 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       )}
 
       {user ? (
-        <Link className="button mt-8 inline-block" href={`/events/${slug}/respond`}>
-          {hasWrittenUp ? "Edit your writeup" : "Write your writeup"}
-        </Link>
+        <div className="mt-8 space-x-4">
+          <Link className="button inline-block" href={`/events/${slug}/respond`}>
+            Write your writeup
+          </Link>
+          {user && (
+            <span className="text-sm text-text-mid">
+              {entries.filter((e) => e.response.authorId === user.id).length} writeup{entries.filter((e) => e.response.authorId === user.id).length !== 1 ? "s" : ""} posted
+            </span>
+          )}
+        </div>
       ) : (
         <p className="mt-8 text-sm text-text-mid">
           <Link className="text-primary" href="/signin">Log in</Link> to post a writeup.
@@ -121,13 +128,16 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       )}
 
       <section className="mt-10 space-y-8">
+        <h2 className="text-2xl font-bold text-text-hi">Writeups</h2>
         {entries.map(({ response, user: author, callsign }) => (
           <div key={response.id} className="border-t border-separator pt-6">
             <div className="mb-3 flex items-center gap-3">
               <Avatar id={author.id} url={author.avatarUrl} name={callsign || author.username} />
               <div>
                 <strong className="text-text-hi">{callsign || author.username || author.name}</strong>
-                <div className="text-sm text-text-mid">{response.updatedAt.toLocaleDateString()}</div>
+                <div className="text-sm text-text-mid">
+                  Date: {response.date} · Updated {response.updatedAt.toLocaleDateString()}
+                </div>
               </div>
             </div>
             <div className="prose-content text-text-hi">
