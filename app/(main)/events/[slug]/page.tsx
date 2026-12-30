@@ -14,6 +14,7 @@ import { RichTextEditor } from "@/components/RichTextEditor";
 import { NotesToggle } from "@/components/NotesToggle";
 import { SessionNotesPanel } from "@/components/SessionNotesPanel";
 import { saveEventNotes } from "@/app/actions/eventNotes";
+import { deleteResponse } from "@/app/actions/responses";
 
 const emptyDoc = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -129,24 +130,36 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       <section className="mt-10 space-y-8">
         <h2 className="text-2xl font-bold text-text-hi">Writeups</h2>
-        {entries.map(({ response, user: author, callsign }) => (
-          <div key={response.id} className="border-t border-separator pt-6">
-            <div className="mb-3 flex items-center gap-3">
-              <Avatar id={author.id} url={author.avatarUrl} name={callsign || author.username} />
-              <div>
-                <strong className="text-text-hi">{callsign || author.username || author.name}</strong>
-                <div className="text-sm text-text-mid">
-                  Date: {response.date} · Updated {response.updatedAt.toLocaleDateString()}
+        {entries.map(({ response, user: author, callsign }) => {
+          const isOwner = user && response.authorId === user.id;
+          return (
+            <div key={response.id} className="border-t border-separator pt-6">
+              <div className="mb-3 flex items-center gap-3">
+                <Avatar id={author.id} url={author.avatarUrl} name={callsign || author.username} />
+                <div>
+                  <strong className="text-text-hi">{callsign || author.username || author.name}</strong>
+                  <div className="text-sm text-text-mid">
+                    Date: {response.date} · Updated {response.updatedAt.toLocaleDateString()}
+                    {isOwner && (
+                      <span className="ml-2 text-xs text-text-mid">(you)</span>
+                    )}
+                  </div>
                 </div>
+                {isOwner && (
+                  <DeleteButton
+                    action={deleteResponse.bind(null, response.id, slug)}
+                    label="writeup"
+                  />
+                )}
+              </div>
+              <div className="prose-content text-text-hi">
+                <CollapsibleContent>
+                  <TiptapRenderer document={response.body as never} />
+                </CollapsibleContent>
               </div>
             </div>
-            <div className="prose-content text-text-hi">
-              <CollapsibleContent>
-                <TiptapRenderer document={response.body as never} />
-              </CollapsibleContent>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
     </article>
 
