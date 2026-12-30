@@ -131,10 +131,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               Write your writeup
             </Link>
           ) : (
-            <span className="text-sm text-text-mid">All dates written up</span>
+            <button className="button inline-block opacity-50" disabled>
+              Write your writeup
+            </button>
           )}
           <span className="text-sm text-text-mid">
-            {userWriteupCount} writeup{userWriteupCount !== 1 ? "s" : ""} posted
+            {unwrittenDates.length === 0
+              ? "All writeups submitted"
+              : `${userWriteupCount} writeup${userWriteupCount !== 1 ? "s" : ""} posted`}
           </span>
         </div>
       ) : (
