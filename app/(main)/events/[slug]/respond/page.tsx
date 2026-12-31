@@ -26,10 +26,19 @@ export default async function Respond({
     columns: { date: true },
   });
   const authoredDates = new Set(userResponses.map((r) => r.date));
-  const availableDates = dates.filter((d) => !authoredDates.has(d));
+  const editingDate = (await searchParams).date;
+  // When editing (date provided via URL), always include that date in the dropdown
+  const availableDates = dates.filter((d) => !authoredDates.has(d) || d === editingDate);
 
   // Pre-selected date from URL query param
   const preselectedDate = (await searchParams).date || availableDates[0] || "";
+
+  // Load existing writeup for the selected date (if any)
+  const existingResponse = preselectedDate
+    ? await db.query.responses.findFirst({
+        where: and(eq(responses.eventId, event.id), eq(responses.authorId, user.id), eq(responses.date, preselectedDate)),
+      })
+    : null;
 
   return (
     <>
@@ -58,9 +67,9 @@ export default async function Respond({
         </label>
         <div>
           Writeup
-          <RichTextEditor name="body" allowVideo />
+          <RichTextEditor name="body" defaultValue={existingResponse?.body as object} allowVideo />
         </div>
-        <button>Post writeup</button>
+        <button>{existingResponse ? "Update writeup" : "Post writeup"}</button>
       </form>
     </>
   );
